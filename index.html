@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="La Mia Casa" />
+  <title>La Mia Casa</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { background: #FAF7F2; font-family: 'DM Sans', sans-serif; }
+    input, button, select { font-family: 'DM Sans', sans-serif; }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const CATEGORIES = {
+      freezer:  { label: "Freezer",  icon: "❄️", color: "#6B9DC2", bg: "#EFF5FB" },
+      dispensa: { label: "Dispensa", icon: "🏺", color: "#C17F4A", bg: "#FBF5EF" },
+      freschi:  { label: "Freschi",  icon: "🌿", color: "#7AAF72", bg: "#F2F8F1" },
+    };
+
+    const STOCK_LEVELS = [
+      { key: "pieno",  label: "Pieno",        color: "#7AAF72", dot: "#5A9654" },
+      { key: "meta",   label: "Metà",          color: "#E8B84B", dot: "#D4A030" },
+      { key: "poco",   label: "Quasi finito",  color: "#E07A5F", dot: "#C85A3F" },
+      { key: "finito", label: "Finito",        color: "#BBBBBB", dot: "#999999" },
+    ];
+
+    const DEFAULT_ITEMS = {
+      "1": { id: "1", name: "Pasta",     category: "dispensa", stock: "pieno"  },
+      "2": { id: "2", name: "Olio EVO",  category: "dispensa", stock: "meta"   },
+      "3": { id: "3", name: "Pollo",     category: "freezer",  stock: "pieno"  },
+      "4": { id: "4", name: "Salmone",   category: "freezer",  stock: "poco"   },
+      "5": { id: "5", name: "Zucchine",  category: "freschi",  stock: "meta"   },
+      "6": { id: "6", name: "Mele",      category: "freschi",  stock: "finito" },
+    };
+
+    function getStock(key) {
+      return STOCK_LEVELS.find(s => s.key === key) || STOCK_LEVELS[0];
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem("la-mia-casa-v1");
+        return raw ? JSON.parse(raw) : DEFAULT_ITEMS;
+      } catch { return DEFAULT_ITEMS; }
+    }
+
+    function saveToStorage(items) {
+      try { localStorage.setItem("la-mia-casa-v1", JSON.stringify(items)); } catch {}
+    }
+
+    function App() {
+      const [items, setItems]               = useState(loadFromStorage);
+      const [showAdd, setShowAdd]           = useState(false);
+      const [newItem, setNewItem]           = useState({ name: "", category: "dispensa", stock: "pieno" });
+      const [activeCategory, setActiveCategory] = useState("all");
+      const [deleteConfirm, setDeleteConfirm]   = useState(null);
+
+      const update = (next) => { setItems(next); saveToStorage(next); };
+
+      const addItem = () => {
+        if (!newItem.name.trim()) return;
+        const id = Date.now().toString();
+        update({ ...items, [id]: { ...newItem, id } });
+        setNewItem({ name: "", category: "dispensa", stock: "pieno" });
+        setShowAdd(false);
+      };
+
+      const cycleStock = (id) => {
+        const item = items[id];
+        const keys = STOCK_LEVELS.map(s => s.key);
+        const next = keys[(keys.indexOf(item.stock) + 1) % keys.length];
+        update({ ...items, [id]: { ...item, stock: next } });
+      };
+
+      const deleteItem = (id) => {
+        const next = { ...items };
+        delete next[id];
+        update(next);
+        setDeleteConfirm(null);
+      };
+
+      const allItems = Object.values(items);
+      const filtered = activeCategory === "all" ? allItems : allItems.filter(i => i.category === activeCategory);
+      const urgenti  = allItems.filter(i => i.stock === "finito" || i.stock === "poco");
+
+      const S = {
+        root:       { fontFamily: "'DM Sans',sans-serif", background: "#FAF7F2", minHeight: "100vh", maxWidth: 480, margin: "0 auto", paddingBottom: 100 },
+        header:     { background: "#1C1C1A", padding: "env(safe-area-inset-top,28px) 24px 20px", paddingTop: "max(env(safe-area-inset-top),28px)", position: "sticky", top: 0, zIndex: 10 },
+        headerTop:  { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 },
+        title:      { fontFamily: "'Playfair Display',serif", fontSize: 26, fontWeight: 700, color: "#FAF7F2", lineHeight: 1.1 },
+        subtitle:   { fontSize: 11, color: "#888", marginTop: 3, fontWeight: 300, letterSpacing: "0.05em", textTransform: "uppercase" },
+        statsRow:   { display: "flex", gap: 8 },
+        badge:      (c) => ({ background: c+"22", border:`1px solid ${c}44`, borderRadius: 20, padding: "4px 10px", fontSize: 11, color: c, fontWeight: 500 }),
+        tabs:       { display: "flex", gap: 6, padding: "12px 20px", background: "#FAF7F2", borderBottom: "1px solid #EDE9E1", overflowX: "auto" },
+        tab:        (active, cat) => ({ display:"flex", alignItems:"center", gap:5, padding:"7px 14px", borderRadius:20, border: active ? `1.5px solid ${cat==="all"?"#1C1C1A":CATEGORIES[cat]?.color||"#1C1C1A"}` : "1.5px solid #E0DDD6", background: active ? (cat==="all"?"#1C1C1A":CATEGORIES[cat]?.bg||"#EEE") : "transparent", color: active ? (cat==="all"?"#FAF7F2":CATEGORIES[cat]?.color||"#333") : "#888", fontSize:12, fontWeight: active?600:400, cursor:"pointer", whiteSpace:"nowrap" }),
+        alertBox:   { margin:"16px 20px 0", background:"#FFF3ED", border:"1px solid #FCCBB0", borderRadius:14, padding:"12px 16px" },
+        alertTitle: { fontSize:11, fontWeight:700, color:"#C17F4A", textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:8 },
+        alertItem:  { display:"flex", alignItems:"center", gap:8, marginBottom:4, fontSize:13, color:"#444" },
+        secHead:    { padding:"20px 20px 8px", display:"flex", alignItems:"center", gap:8 },
+        secTitle:   { fontFamily:"'Playfair Display',serif", fontSize:16, fontWeight:700, color:"#1C1C1A" },
+        secCount:   (c) => ({ fontSize:11, color:c, background:c+"18", padding:"2px 8px", borderRadius:10, fontWeight:600 }),
+        card:       (stock) => ({ display:"flex", alignItems:"center", margin:"0 20px 8px", background:"#FFF", borderRadius:14, padding:"14px 16px", boxShadow:"0 1px 4px rgba(0,0,0,0.06)", borderLeft:`4px solid ${getStock(stock).color}`, cursor:"pointer" }),
+        itemName:   { flex:1, fontSize:15, fontWeight:500, color:"#1C1C1A" },
+        pill:       (stock) => ({ display:"flex", alignItems:"center", gap:5, padding:"4px 10px", background:getStock(stock).color+"18", borderRadius:20, fontSize:11, fontWeight:600, color:getStock(stock).dot }),
+        dot:        (stock) => ({ width:6, height:6, borderRadius:"50%", background:getStock(stock).dot }),
+        delBtn:     { marginLeft:8, background:"none", border:"none", color:"#CCC", fontSize:18, cursor:"pointer", padding:"2px 6px" },
+        fab:        { position:"fixed", bottom:28, right:24, width:58, height:58, borderRadius:"50%", background:"#1C1C1A", color:"#FAF7F2", fontSize:28, border:"none", cursor:"pointer", boxShadow:"0 4px 20px rgba(0,0,0,0.25)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:20 },
+        overlay:    { position:"fixed", inset:0, background:"rgba(0,0,0,0.5)", zIndex:30, display:"flex", alignItems:"flex-end" },
+        sheet:      { background:"#FAF7F2", borderRadius:"20px 20px 0 0", padding:"24px 24px 48px", width:"100%", maxWidth:480, margin:"0 auto" },
+        sheetTitle: { fontFamily:"'Playfair Display',serif", fontSize:20, fontWeight:700, color:"#1C1C1A", marginBottom:20 },
+        label:      { fontSize:11, fontWeight:700, color:"#888", textTransform:"uppercase", letterSpacing:"0.07em", marginBottom:6, display:"block" },
+        input:      { width:"100%", padding:"12px 14px", borderRadius:10, border:"1.5px solid #E0DDD6", background:"#FFF", fontSize:15, color:"#1C1C1A", outline:"none", marginBottom:16 },
+        catGrid:    { display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8, marginBottom:16 },
+        catBtn:     (active, cat) => ({ padding:"10px 6px", borderRadius:12, border:`1.5px solid ${active?CATEGORIES[cat].color:"#E0DDD6"}`, background:active?CATEGORIES[cat].bg:"#FFF", color:active?CATEGORIES[cat].color:"#999", fontSize:12, fontWeight:active?700:400, cursor:"pointer", textAlign:"center" }),
+        stockGrid:  { display:"grid", gridTemplateColumns:"repeat(2,1fr)", gap:8, marginBottom:20 },
+        stockBtn:   (active, sl) => ({ padding:"10px", borderRadius:12, border:`1.5px solid ${active?sl.dot:"#E0DDD6"}`, background:active?sl.color+"22":"#FFF", color:active?sl.dot:"#999", fontSize:12, fontWeight:active?700:400, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }),
+        addBtn:     (bg, col) => ({ width:"100%", padding:"14px", background:bg||"#1C1C1A", color:col||"#FAF7F2", border:"none", borderRadius:14, fontSize:15, fontWeight:600, cursor:"pointer" }),
+        empty:      { textAlign:"center", padding:"40px 20px", color:"#BBB", fontSize:14 },
+      };
+
+      const renderSection = (catKey, catItems) => {
+        const cat = CATEGORIES[catKey];
+        return (
+          <div key={catKey}>
+            <div style={S.secHead}>
+              <span style={{ fontSize:18 }}>{cat.icon}</span>
+              <span style={S.secTitle}>{cat.label}</span>
+              <span style={S.secCount(cat.color)}>{catItems.length}</span>
+            </div>
+            {catItems.length === 0
+              ? <p style={{ ...S.empty, padding:"8px 20px 20px", fontSize:13 }}>Nessun prodotto</p>
+              : catItems.map(item => (
+                <div key={item.id} style={S.card(item.stock)} onClick={() => cycleStock(item.id)}>
+                  <span style={S.itemName}>{item.name}</span>
+                  <div style={S.pill(item.stock)}>
+                    <div style={S.dot(item.stock)} />
+                    {getStock(item.stock).label}
+                  </div>
+                  <button style={S.delBtn} onClick={e => { e.stopPropagation(); setDeleteConfirm(item.id); }}>×</button>
+                </div>
+              ))
+            }
+          </div>
+        );
+      };
+
+      const grouped = {
+        freezer:  filtered.filter(i => i.category === "freezer"),
+        dispensa: filtered.filter(i => i.category === "dispensa"),
+        freschi:  filtered.filter(i => i.category === "freschi"),
+      };
+
+      return (
+        <div style={S.root}>
+          {/* HEADER */}
+          <div style={S.header}>
+            <div style={S.headerTop}>
+              <div>
+                <h1 style={S.title}>La Mia Casa</h1>
+                <p style={S.subtitle}>Magazzino Casalingo</p>
+              </div>
+              <div style={{ textAlign:"right" }}>
+                <div style={{ fontSize:24, marginBottom:2 }}>🏠</div>
+                <div style={{ fontSize:11, color:"#666" }}>{allItems.length} prodotti</div>
+              </div>
+            </div>
+            <div style={S.statsRow}>
+              <div style={S.badge("#7AAF72")}>{allItems.filter(i=>i.stock==="pieno").length} pieni</div>
+              <div style={S.badge("#E8B84B")}>{allItems.filter(i=>i.stock==="meta").length} a metà</div>
+              <div style={S.badge("#E07A5F")}>{urgenti.length} urgenti</div>
+            </div>
+          </div>
+
+          {/* ALERT */}
+          {urgenti.length > 0 && (
+            <div style={S.alertBox}>
+              <div style={S.alertTitle}>⚠️ Da comprare presto</div>
+              {urgenti.map(item => (
+                <div key={item.id} style={S.alertItem}>
+                  <span style={{ fontSize:14 }}>{CATEGORIES[item.category].icon}</span>
+                  <span>{item.name}</span>
+                  <span style={{ marginLeft:"auto", fontSize:11, color:getStock(item.stock).dot, fontWeight:600 }}>
+                    {getStock(item.stock).label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TABS */}
+          <div style={S.tabs}>
+            {[{key:"all",label:"Tutto",icon:"📦"},{key:"freezer",label:"Freezer",icon:"❄️"},{key:"dispensa",label:"Dispensa",icon:"🏺"},{key:"freschi",label:"Freschi",icon:"🌿"}]
+              .map(tab => (
+                <button key={tab.key} style={S.tab(activeCategory===tab.key, tab.key)} onClick={() => setActiveCategory(tab.key)}>
+                  {tab.icon} {tab.label}
+                </button>
+              ))}
+          </div>
+
+          {/* ITEMS */}
+          <div style={{ paddingTop:8 }}>
+            {activeCategory === "all"
+              ? Object.keys(CATEGORIES).map(cat => renderSection(cat, grouped[cat]))
+              : renderSection(activeCategory, filtered)
+            }
+            {filtered.length === 0 && (
+              <div style={S.empty}>
+                <div style={{ fontSize:40, marginBottom:12 }}>🛒</div>
+                <div>Nessun prodotto qui.<br/>Aggiungi qualcosa!</div>
+              </div>
+            )}
+          </div>
+
+          <p style={{ textAlign:"center", fontSize:11, color:"#CCC", padding:"8px 20px 0" }}>
+            Tocca un prodotto per aggiornare lo stock
+          </p>
+
+          {/* FAB */}
+          <button style={S.fab} onClick={() => setShowAdd(true)}>+</button>
+
+          {/* ADD SHEET */}
+          {showAdd && (
+            <div style={S.overlay} onClick={() => setShowAdd(false)}>
+              <div style={S.sheet} onClick={e => e.stopPropagation()}>
+                <div style={S.sheetTitle}>Aggiungi prodotto</div>
+                <label style={S.label}>Nome prodotto</label>
+                <input style={S.input} placeholder="es. Tonno, Riso, Bistecche..." value={newItem.name}
+                  onChange={e => setNewItem({...newItem, name: e.target.value})}
+                  onKeyDown={e => e.key === "Enter" && addItem()} autoFocus />
+                <label style={S.label}>Categoria</label>
+                <div style={S.catGrid}>
+                  {Object.entries(CATEGORIES).map(([key, cat]) => (
+                    <button key={key} style={S.catBtn(newItem.category===key, key)} onClick={() => setNewItem({...newItem, category:key})}>
+                      <div style={{ fontSize:20, marginBottom:2 }}>{cat.icon}</div>
+                      <div>{cat.label}</div>
+                    </button>
+                  ))}
+                </div>
+                <label style={S.label}>Disponibilità</label>
+                <div style={S.stockGrid}>
+                  {STOCK_LEVELS.map(sl => (
+                    <button key={sl.key} style={S.stockBtn(newItem.stock===sl.key, sl)} onClick={() => setNewItem({...newItem, stock:sl.key})}>
+                      <div style={{ width:8, height:8, borderRadius:"50%", background:sl.dot }} />
+                      {sl.label}
+                    </button>
+                  ))}
+                </div>
+                <button style={S.addBtn()} onClick={addItem} disabled={!newItem.name.trim()}>Aggiungi</button>
+              </div>
+            </div>
+          )}
+
+          {/* DELETE CONFIRM */}
+          {deleteConfirm && (
+            <div style={S.overlay} onClick={() => setDeleteConfirm(null)}>
+              <div style={{ ...S.sheet, paddingBottom:32 }} onClick={e => e.stopPropagation()}>
+                <div style={S.sheetTitle}>Rimuovere "{items[deleteConfirm]?.name}"?</div>
+                <div style={{ display:"flex", gap:10 }}>
+                  <button style={S.addBtn("#E07A5F")} onClick={() => deleteItem(deleteConfirm)}>Rimuovi</button>
+                  <button style={S.addBtn("#E0DDD6","#555")} onClick={() => setDeleteConfirm(null)}>Annulla</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
